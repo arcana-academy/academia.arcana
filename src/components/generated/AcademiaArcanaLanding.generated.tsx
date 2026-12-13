@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Brain, CalendarDays, Check, ChevronDown, Sparkles, Star, Wand2, X } from "lucide-react";
 import styles from "./AcademiaArcanaLanding.module.css";
 
@@ -13,15 +13,53 @@ const features = [
 
 export const AcademiaArcanaLanding = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const mobile = window.matchMedia("(max-width: 53.75rem)");
+    function closeOnResize() {
+      if (!mobile.matches) setMenuOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    }
+    mobile.addEventListener("change", closeOnResize);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      mobile.removeEventListener("change", closeOnResize);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
+
   return (
     <main className={styles.page}>
       <div className={styles.ambient} aria-hidden="true" />
       <nav className={styles.nav} aria-label="Navegação principal">
         <Link href="/" className={styles.brand} aria-label="Academia Arcana"><span className={styles.brandMark}><Sparkles size={20} /></span><span className={styles.brandName}>Academia Arcana</span></Link>
         <div className={styles.desktopNav}><a href="#recursos" className={styles.navLink}>Recursos</a><a href="#como-funciona" className={styles.navLink}>Como funciona</a><Link href="/login" className={styles.navCta}>Entrar na Academia</Link></div>
-        <button type="button" className={styles.menuButton} aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={20} /> : <ChevronDown size={20} />}</button>
+        <button
+          ref={menuButton}
+          type="button"
+          className={styles.menuButton}
+          aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? "mobile-nav" : undefined}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? <X size={20} /> : <ChevronDown size={20} />}
+        </button>
       </nav>
-      {menuOpen && <div className={styles.mobileMenu}><a href="#recursos" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>Recursos</a><a href="#como-funciona" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>Como funciona</a><Link href="/login" className={styles.mobileCta}>Entrar na Academia</Link></div>}
+      {menuOpen && (
+        <nav id="mobile-nav" className={styles.mobileMenu} aria-label="Menu móvel">
+          <a href="#recursos" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>Recursos</a>
+          <a href="#como-funciona" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>Como funciona</a>
+          <Link href="/experiencia" className={styles.mobileLink}>Experimentar agora</Link>
+          <Link href="/login" className={styles.mobileCta}>Entrar na Academia</Link>
+        </nav>
+      )}
 
       <section className={styles.hero}>
         <div>

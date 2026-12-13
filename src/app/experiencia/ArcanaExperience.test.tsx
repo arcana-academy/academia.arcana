@@ -9,6 +9,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -64,5 +65,53 @@ describe("public synthetic Arcana MVP", () => {
     fireEvent.click(screen.getByRole("button", { name: "Registrar esta sessão" }));
     expect(screen.getByText("20 XP")).toBeInTheDocument();
     expect(screen.getByRole("timer")).toHaveTextContent("05:00");
+  });
+
+  it("keeps the selected duration and excludes paused time", () => {
+    vi.useFakeTimers();
+    render(<ArcanaExperience />);
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    click("15 min");
+    expect(screen.getByRole("timer")).toHaveTextContent("15:00");
+    click("Começar foco");
+    act(() => vi.advanceTimersByTime(2500));
+    click("Pausar");
+    expect(screen.getByRole("button", { name: "25 min" })).toBeDisabled();
+    act(() => vi.advanceTimersByTime(60000));
+    click("Retomar foco");
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.getByRole("timer")).toHaveTextContent("14:57");
+    click("Registrar esta sessão");
+    expect(screen.getByRole("timer")).toHaveTextContent("15:00");
+    click("Reiniciar demonstração");
+    expect(screen.getByRole("timer")).toHaveTextContent("05:00");
+  });
+
+  it("catches up after a suspended tab and awards XP only on registration", () => {
+    vi.useFakeTimers();
+    render(<ArcanaExperience />);
+    fireEvent.click(screen.getByRole("button", { name: "Começar foco" }));
+    vi.setSystemTime(Date.now() + 301000);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByRole("timer")).toHaveTextContent("00:00");
+    expect(screen.getByRole("status")).toHaveTextContent("Tempo concluído");
+    expect(screen.getByText("0 XP")).toBeInTheDocument();
+    const register = screen.getByRole("button", { name: "Registrar esta sessão" });
+    fireEvent.click(register);
+    expect(screen.getByText("20 XP")).toBeInTheDocument();
+    expect(register).toBeDisabled();
+  });
+
+  it("keeps changes in memory when storage is readable but writes fail", () => {
+    render(<ArcanaExperience />);
+    const mission = screen.getByRole("button", { name: /Explorar um Grimório/ });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    fireEvent.click(mission);
+    expect(mission).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(mission);
+    expect(mission).toHaveAttribute("aria-pressed", "false");
+    expect(window.localStorage.getItem(DEMO_STORAGE_KEY)).toBeTruthy();
   });
 });
